@@ -464,3 +464,6 @@ details pre {
 }
 .page__footer-note a { color: var(--muted-color); }
 .page__footer-note a:hover { color: var(--link-color); }
+
+/* Icon color tweaks */
+html.dark .author__urls .fa-github { color: #e4e4e4 !important; }
