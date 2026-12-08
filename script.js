@@ -47,16 +47,6 @@
     });
   });
 
-  // Follow toggle (mobile sidebar)
-  var fb = $("[data-follow]");
-  if (fb) {
-    fb.addEventListener("click", function () {
-      var list = document.getElementById("author-links");
-      if (!list) return;
-      var isOpen = list.classList.toggle("is-open");
-      fb.setAttribute("aria-expanded", String(isOpen));
-    });
-  }
 
   // Quantization simulator
   var qRoot = $("[data-quantization]");
