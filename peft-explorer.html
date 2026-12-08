@@ -1,49 +1,93 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
-<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>PEFT Compute Explorer — Hamadullah Bijarani</title>
-<meta name="description" content="Illustrative LoRA trainable-parameter and VRAM estimates for dense transformers."/>
-<link rel="icon" href="/favicon.ico" type="image/x-icon"/>
-<link rel="preconnect" href="https://fonts.googleapis.com"/><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,16..72,400;0,16..72,500;0,16..72,600;1,16..72,400&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
-<link href="styles.css" rel="stylesheet"/>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PEFT Compute Explorer — Hamadullah Bijarani</title>
+  <meta name="description" content="Illustrative LoRA trainable-parameter and VRAM estimates for dense transformers.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="favicon.ico" type="image/x-icon">
+  <script>document.documentElement.className = document.documentElement.className.replace(/\bno-js\b/g, '') + ' js ';</script>
 </head>
-<body id="top">
-<header class="masthead"><div>
- <a class="brand" href="index.html#top">Hamadullah Bijarani</a>
- <nav aria-label="Main navigation"><a href="index.html#about">About</a><a href="index.html#research">Research</a><a href="index.html#publications">Publications</a><a href="index.html#projects">Projects</a><a href="index.html#semester-projects">Semester projects</a><a href="index.html#experience">Experience</a></nav>
- <button class="theme" data-theme-toggle aria-label="Switch to night mode" title="Night mode">☾</button>
-</div></header>
-<div class="page">
- <aside class="author"><img src="assets/hamadullah-bijarani.jpg" alt="Hamadullah Bijarani" width="200" height="250"/><h1>Hamadullah Bijarani</h1><p class="bio">Computer Systems Engineering undergraduate and independent AI researcher</p><p class="loc">Sukkur IBA University, Sindh, Pakistan</p><p><a href="index.html">Back to portfolio</a></p></aside>
- <main class="content">
-  <h1>PEFT compute explorer</h1>
-  <p class="lede">The cost of adaptation: illustrative LoRA parameter and memory estimates. W′ = W + BA.</p>
-  <div class="box">
-   <div class="selects">
-    <label>Backbone parameters<select data-peft-select="model"></select></label>
-    <label>Adapter rank r<select data-peft-select="rank"></select></label>
-    <label>Target projections<select data-peft-select="target"></select></label>
-    <label>Frozen-weight precision<select data-peft-select="precision"></select></label>
-   </div>
-   <div class="outs" aria-live="polite">
-    <div><span>Trainable parameters</span><b data-peft-out="trainable">8.39 M</b></div>
-    <div><span>Parameter reduction</span><b data-peft-out="reduction">99.90 %</b></div>
-    <div><span>Estimated PEFT VRAM</span><b data-peft-out="peftvram">6.6 GiB</b></div>
-   </div>
-   <div class="bars">
-    <div><p class="between"><span>Full fine-tuning, FP16 and Adam</span><b class="mono" data-peft-out="fullvram">121.2 GiB</b></p><div class="track"><i class="full" style="width:100%"></i></div><p class="small muted">Multi-GPU memory budget</p></div>
-    <div><p class="between"><span>LoRA on a quantized backbone</span><b class="mono" data-peft-out="peftvram2">6.6 GiB</b></p><div class="track"><i data-peft-bar style="width:5%"></i></div><p class="small muted" data-peft-note>Within a 24 GiB consumer GPU budget</p></div>
-   </div>
-   <details><summary>Estimation assumptions and limitations</summary>
-    <p>Representative dense, non-GQA transformer: 32 layers, hidden width 4096, feed-forward width 14336. Not a named checkpoint. Q/V: 4Ldr; attention: 8Ldr; all linear: Lr[8d + 3(d + f)]. Embeddings and output head are excluded.</p>
-    <p>LoRA adapters remain mixed precision. Memory uses frozen weights × 1.2 for overhead, 16 bytes per trainable parameter for Adam-style training, and a fixed 2 GiB activation allowance. Full fine-tuning uses 16 bytes per backbone parameter + 2 GiB. 1 GiB = 2³⁰ bytes.</p>
-    <p>These are planning estimates, not measured performance. Sequence length, batch size, checkpointing, grouped-query attention, kernels, and quantization metadata change actual requirements.</p></details>
+<body>
+  <div class="masthead">
+    <div class="masthead__inner-wrap">
+      <div class="masthead__menu">
+        <nav id="site-nav" class="greedy-nav" aria-label="Primary navigation">
+          <a class="site-title" href="index.html">Hamadullah Bijarani</a>
+          <ul class="visible-links">
+            <li class="masthead__menu-item"><a href="index.html#about">About</a></li>
+            <li class="masthead__menu-item"><a href="index.html#research">Research</a></li>
+            <li class="masthead__menu-item"><a href="index.html#publications">Publications</a></li>
+            <li class="masthead__menu-item"><a href="index.html#projects">Projects</a></li>
+            <li class="masthead__menu-item"><a href="index.html#experience">Experience</a></li>
+            <li class="masthead__menu-item"><a href="assets/Hamadullah-Bijarani-CV.pdf" target="_blank" rel="noopener noreferrer">CV</a></li>
+          </ul>
+          <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode" title="Toggle light/dark mode">
+            <span class="theme-toggle__icon" aria-hidden="true">☾</span>
+            <span class="theme-toggle__text">Dark</span>
+          </button>
+        </nav>
+      </div>
+    </div>
   </div>
-  <footer><span>Hamadullah Bijarani, Sukkur IBA University</span><a href="index.html#research">Back to research</a></footer>
- </main>
-</div>
-<script defer src="script.js"></script>
+
+  <div id="main" role="main">
+    <div class="sidebar sticky">
+      <div class="author__profile">
+        <div class="author__avatar">
+          <img src="assets/hamadullah-bijarani.jpg" alt="Hamadullah Bijarani">
+        </div>
+        <div class="author__content">
+          <h3 class="author__name">Hamadullah Bijarani</h3>
+          <p class="author__bio">Computer Systems Engineering undergraduate and independent AI researcher</p>
+          <p style="margin-top:0.75rem;"><a href="index.html">← Back to portfolio</a></p>
+        </div>
+      </div>
+    </div>
+
+    <article class="page">
+      <div class="page__inner-wrap">
+        <section class="page__content">
+          <h1 class="page__title">PEFT compute explorer</h1>
+          <p class="page__lead">The cost of adaptation: illustrative LoRA parameter and memory estimates. W′ = W + BA.</p>
+          <div class="box">
+            <div class="quant-ctl" style="margin-bottom:1rem;">
+              <label>Backbone parameters <select data-peft-select="model"></select></label>
+              <label>Adapter rank r <select data-peft-select="rank"></select></label>
+              <label>Target projections <select data-peft-select="target"></select></label>
+              <label>Frozen-weight precision <select data-peft-select="precision"></select></label>
+            </div>
+            <div class="quant-results" aria-live="polite" style="border-top:none; padding-top:0;">
+              <span>Trainable parameters<b data-peft-out="trainable">—</b></span>
+              <span>Parameter reduction<b data-peft-out="reduction">—</b></span>
+              <span>Estimated PEFT VRAM<b data-peft-out="peftvram">—</b></span>
+            </div>
+            <div style="margin-top:1.5rem;">
+              <p style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;"><span>Full fine-tuning, FP16 and Adam</span><b data-peft-out="fullvram">—</b></p>
+              <div style="height:10px;background:var(--border-color);border-radius:2px;margin:0.35rem 0 1rem;"><div data-peft-bar style="height:100%;width:5%;background:var(--text-color);border-radius:2px;"></div></div>
+              <p style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;"><span>LoRA on a quantized backbone</span><b data-peft-out="peftvram2">—</b></p>
+              <div style="height:10px;background:var(--border-color);border-radius:2px;margin:0.35rem 0 0.5rem;"><div style="height:100%;width:100%;background:var(--link-color);border-radius:2px;max-width:100%;"></div></div>
+              <p class="small muted" data-peft-note>—</p>
+            </div>
+            <details>
+              <summary>Estimation assumptions and limitations</summary>
+              <p>Representative dense, non-GQA transformer: 32 layers, hidden width 4096, feed-forward width 14336. Not a named checkpoint. Q/V: 4Ldr; attention: 8Ldr; all linear: Lr[8d + 3(d + f)]. Embeddings and output head are excluded.</p>
+              <p>LoRA adapters remain mixed precision. Memory uses frozen weights × 1.2 for overhead, 16 bytes per trainable parameter for Adam-style training, and a fixed 2 GiB activation allowance. Full fine-tuning uses 16 bytes per backbone parameter + 2 GiB. 1 GiB = 2³⁰ bytes.</p>
+              <p>These are planning estimates, not measured performance. Sequence length, batch size, checkpointing, grouped-query attention, kernels, and quantization metadata change actual requirements.</p>
+            </details>
+          </div>
+          <footer class="page__footer-note">
+            <span>Hamadullah Bijarani, Sukkur IBA University</span>
+            <a href="index.html#research">Back to research</a>
+          </footer>
+        </section>
+      </div>
+    </article>
+  </div>
+  <script defer src="script.js"></script>
 </body>
 </html>

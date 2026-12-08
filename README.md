@@ -1,7 +1,7 @@
 # Hamadullah Bijarani — Academic Portfolio
 
 Plain HTML and CSS. No framework, no build tooling for the site itself, and no
-JavaScript on the home page. Light/dark follows the visitor's system setting.
+JavaScript for theme toggle, copy buttons, and interactive widgets. Light/dark respects the visitor's system setting and can be toggled (preference is saved).
 
 ## Structure
 

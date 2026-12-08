@@ -1,128 +1,220 @@
-/* Hamadullah Bijarani: shared script (theme, copy, sidebar toggle, PEFT explorer). Safe on every page. */
+/* Shared script: theme (persist + prefers-color-scheme), copy, sidebar follow, quant sim, PEFT explorer */
 (function () {
   "use strict";
   var $ = function (s) { return document.querySelector(s); };
   var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
 
-  var root = document.documentElement, tb = $("[data-theme-toggle]");
-  function applyTheme(d) {
-    root.classList.toggle("dark", d);
+  // Theme
+  var root = document.documentElement;
+  var tb = $("[data-theme-toggle]");
+  function applyTheme(isDark) {
+    root.classList.toggle("dark", isDark);
     if (!tb) return;
-    tb.textContent = d ? "☀" : "☾";
-    tb.setAttribute("aria-label", d ? "Switch to day mode" : "Switch to night mode");
-    tb.title = d ? "Day mode" : "Night mode";
+    var icon = tb.querySelector(".theme-toggle__icon");
+    var text = tb.querySelector(".theme-toggle__text");
+    if (icon) icon.textContent = isDark ? "☀" : "☾";
+    if (text) text.textContent = isDark ? "Light" : "Dark";
+    tb.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+    tb.title = isDark ? "Switch to light mode" : "Switch to dark mode";
   }
-  var saved = null; try { saved = localStorage.getItem("hb-theme"); } catch (e) {}
-  applyTheme(saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
-  if (tb) tb.addEventListener("click", function () {
-    var n = !root.classList.contains("dark"); applyTheme(n);
-    try { localStorage.setItem("hb-theme", n ? "dark" : "light"); } catch (e) {}
-  });
+  var saved = null;
+  try { saved = localStorage.getItem("hb-theme"); } catch (e) {}
+  var prefersDark = false;
+  try { prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) {}
+  applyTheme(saved ? saved === "dark" : prefersDark);
 
-  $$("[data-copy]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var st = b.parentElement.querySelector('[role="status"]');
-      function say(t) { if (st) { st.textContent = t; setTimeout(function () { st.textContent = ""; }, 2500); } }
-      if (navigator.clipboard) navigator.clipboard.writeText(b.getAttribute("data-copy")).then(function () { say("Copied"); }, function () { say("Unable to copy"); });
-      else say("Unable to copy");
+  if (tb) {
+    tb.addEventListener("click", function () {
+      var isDark = !root.classList.contains("dark");
+      applyTheme(isDark);
+      try { localStorage.setItem("hb-theme", isDark ? "dark" : "light"); } catch (e) {}
+    });
+  }
+
+  // Copy buttons
+  $$("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var status = btn.parentElement.querySelector('[role="status"]');
+      function say(msg) {
+        if (status) { status.textContent = msg; setTimeout(function () { status.textContent = ""; }, 2000); }
+      }
+      var textToCopy = btn.getAttribute("data-copy") || "";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(textToCopy).then(function () { say("Copied"); }, function () { say("Unable to copy"); });
+      } else {
+        say("Unable to copy");
+      }
     });
   });
 
+  // Follow toggle (mobile sidebar)
   var fb = $("[data-follow]");
-  if (fb) fb.addEventListener("click", function () {
-    var o = $("#follow").classList.toggle("open"); fb.setAttribute("aria-expanded", String(o));
-  });
+  if (fb) {
+    fb.addEventListener("click", function () {
+      var list = document.getElementById("author-links");
+      if (!list) return;
+      var isOpen = list.classList.toggle("is-open");
+      fb.setAttribute("aria-expanded", String(isOpen));
+    });
+  }
 
-  /* Quantization simulator: 16x16 weight matrix, uniform symmetric quantization to 2^bits levels */
+  // Quantization simulator
   var qRoot = $("[data-quantization]");
   if (qRoot) (function () {
-    var slider = $("[data-quant-slider]"), outl = $("[data-quant-outliers]"), lc = $("[data-q-line]"), mc = $("[data-q-mat]");
-    var presets = $$("[data-quant-preset]"), seed = 7, W = [], OUT = { 37: 1, 150: -0.95, 201: 0.9 };
+    var slider = $("[data-quant-slider]");
+    var outl = $("[data-quant-outliers]");
+    var lc = $("[data-q-line]");
+    var mc = $("[data-q-mat]");
+    var presets = $$("[data-quant-preset]");
+    var seed = 7, W = [], OUT = { 37: 1, 150: -0.95, 201: 0.9 };
     function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
     function gauss() { return Math.sqrt(-2 * Math.log(rnd() || 1e-9)) * Math.cos(2 * Math.PI * rnd()); }
     for (var i = 0; i < 256; i++) W.push(Math.max(-0.7, Math.min(0.7, gauss() * 0.22)));
     function setup(c) {
-      var d = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight, x = c.getContext("2d");
-      c.width = Math.round(w * d); c.height = Math.round(h * d); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
-      return { x: x, w: w, h: h };
+      var dpr = window.devicePixelRatio || 1;
+      var w = c.clientWidth, h = c.clientHeight;
+      var ctx = c.getContext("2d");
+      c.width = Math.round(w * dpr);
+      c.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      return { ctx: ctx, w: w, h: h };
     }
-    function heat(v, dark) {
+    function heat(v, isDark) {
       var a = Math.min(1, Math.abs(v) * 1.15).toFixed(2);
-      return v >= 0 ? (dark ? "rgba(130,150,255," : "rgba(58,61,240,") + a + ")" : "rgba(240,110,40," + a + ")";
+      if (v >= 0) return (isDark ? "rgba(125,179,240," : "rgba(42,93,176,") + a + ")";
+      return "rgba(220,120,80," + a + ")";
     }
     function draw() {
-      var bits = Number(slider.value), levels = Math.pow(2, bits), dark = document.documentElement.classList.contains("dark");
-      var cs = getComputedStyle(document.documentElement), ink = cs.getPropertyValue("--ink"), muted = cs.getPropertyValue("--muted"), acc = cs.getPropertyValue("--acc"), line = cs.getPropertyValue("--line");
-      var w = W.map(function (v, i) { return outl.checked && OUT[i] !== undefined ? OUT[i] : v; });
-      var m = Math.max.apply(null, w.map(Math.abs)), step = 2 * m / (levels - 1);
-      var q = w.map(function (v) { return Math.round((v + m) / step) * step - m; });
-      var mse = 0, pow = 0; w.forEach(function (v, i) { mse += (v - q[i]) * (v - q[i]); pow += v * v; }); mse /= 256; pow /= 256;
-      $("[data-quant-bits]").textContent = bits;
-      $("[data-quant-memory]").textContent = Math.round(bits / 16 * 100) + "% (" + (16 / bits).toFixed(bits === 8 || bits === 4 || bits === 2 ? 0 : 1) + "× smaller)";
-      $("[data-quant-levels]").textContent = levels.toLocaleString();
-      $("[data-quant-mse]").textContent = mse.toExponential(1);
-      $("[data-quant-snr]").textContent = (10 * Math.log10(pow / mse)).toFixed(1) + " dB";
+      if (!slider) return;
+      var bits = Number(slider.value);
+      var levels = Math.pow(2, bits);
+      var isDark = document.documentElement.classList.contains("dark");
+      var wArr = W.map(function (v, idx) { return (outl && outl.checked && OUT[idx] !== undefined) ? OUT[idx] : v; });
+      var m = Math.max.apply(null, wArr.map(Math.abs));
+      if (m === 0) m = 1e-9;
+      var step = 2 * m / (levels - 1);
+      var qArr = wArr.map(function (v) { return Math.round((v + m) / step) * step - m; });
+      var mse = 0, pow = 0;
+      wArr.forEach(function (v, idx) { mse += (v - qArr[idx]) * (v - qArr[idx]); pow += v * v; });
+      mse /= 256; pow /= 256;
+      var bitsOut = $("[data-quant-bits]"); if (bitsOut) bitsOut.textContent = String(bits);
+      var memOut = $("[data-quant-memory]");
+      if (memOut) memOut.textContent = Math.round(bits / 16 * 100) + "%";
+      var levelsOut = $("[data-quant-levels]"); if (levelsOut) levelsOut.textContent = levels.toLocaleString();
+      var mseOut = $("[data-quant-mse]"); if (mseOut) mseOut.textContent = mse.toExponential(2);
+      var snrOut = $("[data-quant-snr]"); if (snrOut) snrOut.textContent = (pow > 0 && mse > 0 ? (10 * Math.log10(pow / mse)).toFixed(1) : "0") + " dB";
       presets.forEach(function (b) { b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-quant-preset")) === bits)); });
 
-      var L = setup(lc), x = L.x, pad = 10, n = 64, dx = (L.w - 2 * pad) / n;
-      function X(i) { return pad + (i + 0.5) * dx; } function Y(v) { return L.h / 2 - v / 1.08 * (L.h / 2 - pad); }
-      x.lineWidth = 1; x.strokeStyle = line; x.beginPath(); x.moveTo(pad, Y(0)); x.lineTo(L.w - pad, Y(0)); x.stroke();
-      if (bits <= 5) { x.globalAlpha = 0.55; for (var k = 0; k < levels; k++) { x.beginPath(); x.moveTo(pad, Y(-m + k * step)); x.lineTo(L.w - pad, Y(-m + k * step)); x.stroke(); } x.globalAlpha = 1; }
-      x.strokeStyle = muted; x.lineWidth = 1.5; x.beginPath(); for (var i2 = 0; i2 < n; i2++) i2 ? x.lineTo(X(i2), Y(w[i2])) : x.moveTo(X(i2), Y(w[i2])); x.stroke();
-      x.strokeStyle = acc; x.lineWidth = 2.5; x.beginPath();
-      for (var j = 0; j < n; j++) { var a = X(j) - dx / 2, b = X(j) + dx / 2; j ? x.lineTo(a, Y(q[j])) : x.moveTo(a, Y(q[j])); x.lineTo(b, Y(q[j])); } x.stroke();
-      x.fillStyle = muted; x.font = "10px JetBrains Mono, monospace"; x.fillText("+" + m.toFixed(2), pad, 12); x.fillText("-" + m.toFixed(2), pad, L.h - 4);
-
-      var M = setup(mc), g = 8, pw = (M.w - 2 * g) / 3, cell = Math.min(pw, M.h - 24) / 16, names = ["Original", "Quantized", "Error"];
-      for (var p = 0; p < 3; p++) {
-        var ox = p * (pw + g) + (pw - cell * 16) / 2;
-        for (var r = 0; r < 256; r++) {
-          var v = p === 0 ? w[r] : p === 1 ? q[r] : (w[r] - q[r]) / 0.25;
-          M.x.fillStyle = heat(v, dark); M.x.fillRect(ox + (r % 16) * cell, 4 + Math.floor(r / 16) * cell, cell + 0.4, cell + 0.4);
+      // Line chart
+      if (lc) {
+        var L = setup(lc), ctx = L.ctx, pad = 10, n = 64, dx = (L.w - 2 * pad) / n;
+        function X(i) { return pad + (i + 0.5) * dx; }
+        function Y(v) { return L.h / 2 - (v / (m * 1.08)) * (L.h / 2 - pad); }
+        ctx.strokeStyle = isDark ? "#444" : "#ccc";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad, Y(0)); ctx.lineTo(L.w - pad, Y(0)); ctx.stroke();
+        if (bits <= 5) {
+          ctx.globalAlpha = 0.5;
+          for (var k = 0; k < levels; k++) {
+            ctx.beginPath(); ctx.moveTo(pad, Y(-m + k * step)); ctx.lineTo(L.w - pad, Y(-m + k * step)); ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
         }
-        M.x.strokeStyle = line; M.x.lineWidth = 1; M.x.strokeRect(ox, 4, cell * 16, cell * 16);
-        M.x.strokeStyle = ink; M.x.lineWidth = 1.5; M.x.strokeRect(ox, 4, cell * 16, cell * 4);
-        M.x.fillStyle = muted; M.x.font = "11px Plus Jakarta Sans, sans-serif"; M.x.textAlign = "center"; M.x.fillText(names[p], ox + cell * 8, M.h - 6);
+        ctx.strokeStyle = isDark ? "#a0aec0" : "#666";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (var i2 = 0; i2 < n; i2++) { i2 === 0 ? ctx.moveTo(X(i2), Y(wArr[i2])) : ctx.lineTo(X(i2), Y(wArr[i2])); }
+        ctx.stroke();
+        ctx.strokeStyle = isDark ? "#7db3f0" : "#2a5db0";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (var j = 0; j < n; j++) {
+          var xa = X(j) - dx / 2, xb = X(j) + dx / 2;
+          if (j === 0) ctx.moveTo(xa, Y(qArr[j]));
+          else ctx.lineTo(xa, Y(qArr[j]));
+          ctx.lineTo(xb, Y(qArr[j]));
+        }
+        ctx.stroke();
+      }
+      // Matrix heatmaps
+      if (mc) {
+        var M = setup(mc), ctx2 = M.ctx, gap = 8, pw = (M.w - 2 * gap) / 3, cell = Math.min(pw, M.h - 24) / 16, names = ["Original", "Quantized", "Error"];
+        for (var p = 0; p < 3; p++) {
+          var ox = p * (pw + gap) + (pw - cell * 16) / 2;
+          for (var r = 0; r < 256; r++) {
+            var v = p === 0 ? wArr[r] : p === 1 ? qArr[r] : (wArr[r] - qArr[r]) / (m * 0.5 || 1);
+            ctx2.fillStyle = heat(v, isDark);
+            ctx2.fillRect(ox + (r % 16) * cell, 4 + Math.floor(r / 16) * cell, cell + 0.4, cell + 0.4);
+          }
+          ctx2.strokeStyle = isDark ? "#444" : "#ccc";
+          ctx2.strokeRect(ox, 4, cell * 16, cell * 16);
+          ctx2.fillStyle = isDark ? "#a0aec0" : "#666";
+          ctx2.font = "11px Inter, sans-serif";
+          ctx2.textAlign = "center";
+          ctx2.fillText(names[p], ox + cell * 8, M.h - 6);
+        }
       }
     }
-    slider.addEventListener("input", draw); outl.addEventListener("change", draw);
-    presets.forEach(function (b) { b.addEventListener("click", function () { slider.value = b.getAttribute("data-quant-preset"); draw(); }); });
+    if (slider) slider.addEventListener("input", draw);
+    if (outl) outl.addEventListener("change", draw);
+    presets.forEach(function (b) { b.addEventListener("click", function () { if (slider) { slider.value = b.getAttribute("data-quant-preset"); draw(); } }); });
     window.addEventListener("resize", draw);
-    new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    try {
+      new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    } catch (e) {}
     draw();
   })();
 
-  var links = $$(".masthead nav a[href^='#']");
-  if (links.length && "IntersectionObserver" in window) {
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) { if (e.isIntersecting) links.forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id); }); });
-    }, { rootMargin: "-30% 0px -60% 0px" });
-    $$(".content section[id]").forEach(function (s) { io.observe(s); });
-  }
-
-  /* PEFT explorer (only on peft-explorer.html) */
+  // PEFT explorer (peft-explorer.html)
   var sel = {}, out = {};
   $$("[data-peft-select]").forEach(function (s) { sel[s.getAttribute("data-peft-select")] = s; });
-  if (!sel.model) return;
-  $$("[data-peft-out]").forEach(function (o) { out[o.getAttribute("data-peft-out")] = o; });
-  var BB = [{ n: "1.1B", p: 1.1e9, l: 24, h: 2048, f: 5504 }, { n: "3.2B", p: 3.2e9, l: 32, h: 3072, f: 8192 }, { n: "8.0B", p: 8.0e9, l: 32, h: 4096, f: 14336 }, { n: "14.7B", p: 14.7e9, l: 40, h: 5120, f: 13824 }];
-  var RANKS = [4, 8, 16, 32, 64], TARGETS = ["qv", "attention", "linear"], TL = ["Q + V", "All attention", "All linear"];
-  var PREC = ["FP16", "INT8", "INT4"], BYTES = [2, 1, 0.5], GIB = Math.pow(2, 30);
-  function fill(s, a) { a.forEach(function (t, i) { var o = document.createElement("option"); o.value = i; o.textContent = t; s.appendChild(o); }); }
-  fill(sel.model, BB.map(function (b) { return b.n; })); fill(sel.rank, RANKS.map(String)); fill(sel.target, TL); fill(sel.precision, PREC);
-  sel.model.value = 2; sel.rank.value = 2; sel.target.value = 0; sel.precision.value = 0;
-  function fmt(n) { return n >= 1e9 ? (n / 1e9).toFixed(2) + " B" : n >= 1e6 ? (n / 1e6).toFixed(2) + " M" : (n / 1e3).toFixed(1) + " K"; }
-  function recompute() {
-    var m = BB[sel.model.value], r = RANKS[sel.rank.value], t = TARGETS[sel.target.value];
-    var tr = m.l * r * ((t === "qv" ? 4 * m.h : 8 * m.h) + (t === "linear" ? 3 * (m.h + m.f) : 0));
-    var peft = (m.p * BYTES[sel.precision.value] * 1.2 + tr * 16) / GIB + 2, full = m.p * 16 / GIB + 2;
-    out.trainable.textContent = fmt(tr);
-    out.reduction.textContent = ((1 - tr / m.p) * 100).toFixed(2) + " %";
-    out.peftvram.textContent = out.peftvram2.textContent = peft.toFixed(1) + " GiB";
-    out.fullvram.textContent = full.toFixed(1) + " GiB";
-    $("[data-peft-bar]").style.width = Math.max(2, Math.min(100, peft / full * 100)) + "%";
-    $("[data-peft-note]").textContent = peft <= 24 ? "Within a 24 GiB consumer GPU budget" : "Exceeds a 24 GiB consumer GPU budget";
+  if (sel.model) {
+    $$("[data-peft-out]").forEach(function (o) { out[o.getAttribute("data-peft-out")] = o; });
+    var BB = [
+      { n: "1.1B", p: 1.1e9, l: 24, h: 2048, f: 5504 },
+      { n: "3.2B", p: 3.2e9, l: 32, h: 3072, f: 8192 },
+      { n: "8.0B", p: 8.0e9, l: 32, h: 4096, f: 14336 },
+      { n: "14.7B", p: 14.7e9, l: 40, h: 5120, f: 13824 }
+    ];
+    var RANKS = [4, 8, 16, 32, 64];
+    var TARGETS = ["qv", "attention", "linear"];
+    var TL = ["Q + V", "All attention", "All linear"];
+    var PREC = ["FP16", "INT8", "INT4"];
+    var BYTES = [2, 1, 0.5];
+    var GIB = Math.pow(2, 30);
+    function fillSelect(s, arr) { arr.forEach(function (t, i) { var o = document.createElement("option"); o.value = i; o.textContent = t; s.appendChild(o); }); }
+    if (sel.model && sel.model.options.length === 0) fillSelect(sel.model, BB.map(function (b) { return b.n; }));
+    if (sel.rank && sel.rank.options.length === 0) fillSelect(sel.rank, RANKS.map(String));
+    if (sel.target && sel.target.options.length === 0) fillSelect(sel.target, TL);
+    if (sel.precision && sel.precision.options.length === 0) fillSelect(sel.precision, PREC);
+    if (sel.model) sel.model.value = 2;
+    if (sel.rank) sel.rank.value = 2;
+    if (sel.target) sel.target.value = 0;
+    if (sel.precision) sel.precision.value = 0;
+    function fmt(n) {
+      if (n >= 1e9) return (n / 1e9).toFixed(2) + " B";
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + " M";
+      return (n / 1e3).toFixed(1) + " K";
+    }
+    function recompute() {
+      var m = BB[Number(sel.model.value)];
+      var r = RANKS[Number(sel.rank.value)];
+      var t = TARGETS[Number(sel.target.value)];
+      var tr = m.l * r * ((t === "qv" ? 4 * m.h : 8 * m.h) + (t === "linear" ? 3 * (m.h + m.f) : 0));
+      var peft = (m.p * BYTES[Number(sel.precision.value)] * 1.2 + tr * 16) / GIB + 2;
+      var full = m.p * 16 / GIB + 2;
+      if (out.trainable) out.trainable.textContent = fmt(tr);
+      if (out.reduction) out.reduction.textContent = ((1 - tr / m.p) * 100).toFixed(2) + " %";
+      if (out.peftvram) out.peftvram.textContent = peft.toFixed(1) + " GiB";
+      if (out.peftvram2) out.peftvram2.textContent = peft.toFixed(1) + " GiB";
+      if (out.fullvram) out.fullvram.textContent = full.toFixed(1) + " GiB";
+      var bar = $("[data-peft-bar]");
+      if (bar) bar.style.width = Math.max(2, Math.min(100, (peft / full) * 100)) + "%";
+      var note = $("[data-peft-note]");
+      if (note) note.textContent = peft <= 24 ? "Within a 24 GiB consumer GPU budget" : "Exceeds a 24 GiB consumer GPU budget";
+    }
+    Object.keys(sel).forEach(function (k) { if (sel[k]) sel[k].addEventListener("change", recompute); });
+    recompute();
   }
-  Object.keys(sel).forEach(function (k) { sel[k].addEventListener("change", recompute); });
-  recompute();
 })();
