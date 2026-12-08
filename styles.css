@@ -443,9 +443,10 @@ details pre {
   font-size: 0.9rem;
 }
 .honors-list li {
-  padding: 0.5rem 0;
+  padding: 0.65rem 0;
   border-bottom: 1px solid var(--border-color);
-  color: var(--muted-color);
+  color: var(--text-color);
+  line-height: 1.6;
 }
 .honors-list li:last-child { border-bottom: none; }
 
