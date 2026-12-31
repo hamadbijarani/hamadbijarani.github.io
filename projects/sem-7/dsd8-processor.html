@@ -1347,6 +1347,14 @@ const XA_PROOF=`
  <div class="xp-trace"><div class="xp-tl">${[["0001","which instruction (1st)"],["000","its address (PC)"],["120d","the instruction word"],["1","wrote a register?"],["1","which register (R1)"],["0d","value written (13)"],["0","wrote memory?"],["00","memory address"],["00","memory value"],["0000","flags Z N C V"]].map(([v,l],i)=>`<div class="c${i}"><b>${v}</b><span>${l}</span></div>`).join("")}</div>
  <p class="xw-foot">Line 1 of the 13 × 7 program, <code>LDI R1, 13</code>: R1 becomes 0x0D, no memory write, flags all 0.</p></div>
 </div>
+<div class="xw-p" id="fpga">
+ <h3>Nexys 4 DDR · From a register to the LEDs</h3>
+ <p>In the FPGA demo, the laptop uploads a program over USB. The board sends a short trace back as instructions finish. Set SW[1:0] to 01 for a 10 Hz CPU clock and SW[2] to 0 to watch the LED output.</p>
+ <ol><li><code>LDI R1, 0x1A</code> loads 26 into R1. Look for <code>RF=1:1A</code> in the dashboard. The LEDs have not changed yet.</li>
+ <li><code>OUT 0x02, R1</code> copies R1 to the LEDs. Bits 4, 3 and 1 light up because 16 + 8 + 2 = 26.</li>
+ <li><code>HLT</code> stops the CPU and leaves the answer visible.</li></ol>
+ <details><summary>How do the board controls work?</summary><p>SW[2] selects the displayed output and VAL field, with 0 for LEDs (port 0x02) and 1 for the seven-segment register (0x10). SW[1:0] selects 1 Hz (00), 10 Hz (01) or manual operation (10). In manual mode, BTNC or UART command T toggles the clock. Only rising edges advance the CPU, so one instruction takes several presses.</p><p>The Python dashboard shows register writes and flags. A phone on the same trusted network can follow the trace through the laptop on port 8765. Keep uploads to the first 256 words.</p></details>
+</div>
 <div class="xp-ladder">${[["Lint","clean","Verilator reads all the Verilog and finds no structural mistakes"],["Unit tests","13 / 13","each block alone; 10,000 random ALU and multiplier vectors"],["Whole programs","2 / 2","multiply 13×7 and count bits of 0xB7: traces identical"],["Flower runs","230 / 230","23 flowers × 5 programs × 2 bus modes"],["Image runs","256 / 256","64 images × 4 programs; middle results checked too"],["Waveform","PASS","3 × 4 demo: LEDs and total = 0x0C"]].map(([a,b,c])=>`<div><span>${a}</span><b>${b}</b><p>${c}</p></div>`).join("")}</div>`;
 
 /* ---------------- 8. viva questions ---------------- */
@@ -1362,10 +1370,10 @@ const XA_FAQ=`<div class="xf">${[
  ["Why is a4 so much faster than a2?","a4 is “unrolled”: every weight is written directly into the program, so there are no loops, pointers or branches. a2 still loops over weights stored in memory. The hardware does the same maths in both; the difference is loop overhead."],
  ["Why did posted mode give no speed-up?","Posted mode lets the CPU continue right after writing a weight. But our programs read the result right after the writes, so the waiting just moves from the write to the read. Issuing independent multiplies before reading would be needed (future work)."],
  ["Why is the CNN speed-up (20.8×) smaller than Iris (39.7×)?","In the convolution loop a lot of time goes into pointer arithmetic and reading bytes from the stream device. The accelerator removes the multiply loops, but not that bookkeeping. It still retires about 24× fewer instructions (13,696 vs 332,617)."],
- ["Did you run it on a real FPGA board?","No. The design is written to be synthesizable and dsd8_top.v is the top level, but we did not include board pin constraints, a clock wrapper or a bitstream, and we report no area, clock-speed or power numbers. All results are from cycle-accurate simulation."],
+ ["What does the Nexys 4 DDR demo show?","Sarang’s FPGA build lets us upload short programs from a laptop and follow register writes over USB. The neural-network speedups on this page come from simulation."],
  ["Is the CNN stream device real hardware?","No, it is a simulation-only peripheral (sim/cnn_periph.v, ports 0x44–0x46). Importantly, nothing under rtl/ was changed for the CNN: the CPU and accelerator are exactly the ones used for Iris."],
  ["How long does one instruction take?","2 clock cycles for NOP/HLT, 3 for CMP, jump and branch, 4 for ALU, shift, LDI and ST, 5 for LD; OUT takes 4 and IN 5, plus any time spent waiting for the device to be ready."],
- ["What would you do next?","Put it on an FPGA board with constraints and real peripherals, measure area, clock speed and power, add a small queue or several accumulators so multiplies can overlap, and try larger datasets."]
+ ["What would you do next?","Measure FPGA resource use, timing and power, add a small queue or several accumulators so multiplies can overlap, and try larger datasets."]
 ].map(([q,a],i)=>`<details class="xf-q"${i===0?" open":""}><summary><span class="xf-n">${i+1}</span>${q}</summary><p>${a}</p></details>`).join("")}</div>`;
 
 /* ---------------- simulator: adjustable sizes + full-screen helpers ---------------- */
